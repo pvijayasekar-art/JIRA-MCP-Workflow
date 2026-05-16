@@ -25,7 +25,9 @@ class StoryCreator:
         requirement: Dict,
         issue_type: str = "Story",
         priority: str = "Medium",
-        labels: Optional[List[str]] = None
+        labels: Optional[List[str]] = None,
+        confluence_page_id: Optional[str] = None,
+        confluence_url: Optional[str] = None
     ) -> Optional[str]:
         """
         Create a JIRA story from a requirement
@@ -36,6 +38,8 @@ class StoryCreator:
             issue_type: Type of issue to create
             priority: Priority level
             labels: Optional labels
+            confluence_page_id: Optional Confluence page ID
+            confluence_url: Optional Confluence page URL
             
         Returns:
             Issue key if successful, None otherwise
@@ -57,6 +61,10 @@ class StoryCreator:
             priority=priority,
             labels=labels
         )
+        
+        # Add Confluence link comment if URL provided
+        if issue_key and confluence_url:
+            self.jira_client.add_confluence_link_comment(issue_key, confluence_url)
         
         return issue_key
     
@@ -94,7 +102,9 @@ class StoryCreator:
         requirements: List[Dict],
         issue_type: str = "Story",
         priority: str = "Medium",
-        labels: Optional[List[str]] = None
+        labels: Optional[List[str]] = None,
+        confluence_page_id: Optional[str] = None,
+        confluence_url: Optional[str] = None
     ) -> List[Dict]:
         """
         Create multiple JIRA stories from a list of requirements
@@ -105,6 +115,8 @@ class StoryCreator:
             issue_type: Type of issue to create
             priority: Priority level
             labels: Optional labels
+            confluence_page_id: Optional Confluence page ID
+            confluence_url: Optional Confluence page URL
             
         Returns:
             List of dictionaries with requirement and issue key
@@ -117,7 +129,9 @@ class StoryCreator:
                 requirement=requirement,
                 issue_type=issue_type,
                 priority=priority,
-                labels=labels
+                labels=labels,
+                confluence_page_id=confluence_page_id,
+                confluence_url=confluence_url
             )
             
             results.append({
@@ -127,3 +141,27 @@ class StoryCreator:
             })
         
         return results
+    
+    def update_story(
+        self,
+        issue_key: str,
+        requirement: Dict,
+        strikethrough_previous: bool = True
+    ) -> bool:
+        """
+        Update an existing JIRA story with new requirement content
+        
+        Args:
+            issue_key: JIRA issue key to update
+            requirement: Parsed requirement dictionary
+            strikethrough_previous: If True, wrap old description in strikethrough
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        new_description = self._format_description(requirement)
+        return self.jira_client.update_issue_description(
+            issue_key=issue_key,
+            new_description=new_description,
+            strikethrough_previous=strikethrough_previous
+        )

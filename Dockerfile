@@ -15,6 +15,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application code
 COPY parser/ ./parser/
 COPY jira_client/ ./jira_client/
+COPY confluence_client/ ./confluence_client/
+COPY database/ ./database/
 COPY cli/ ./cli/
 COPY mcp-server/ ./mcp-server/
 COPY web_ui/ ./web_ui/

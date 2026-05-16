@@ -7,6 +7,7 @@ A standalone Python/Docker workflow that automatically generates JIRA stories fr
 - **Markdown Requirements Parser**: Extracts user stories and requirements from Markdown documents
 - **Gherkin Acceptance Criteria Generator**: Automatically converts requirements into Given/When/Then format
 - **JIRA API Integration**: Creates stories directly in your JIRA project
+- **Confluence Integration**: Fetch requirements from Confluence pages or create new Confluence pages, with bidirectional linking to JIRA tickets
 - **MCP Server**: Model Context Protocol server for JIRA integration
 - **Docker Support**: Fully containerized for easy deployment
 - **CLI Interface**: Simple command-line tool for story creation
@@ -26,6 +27,12 @@ jira-mcp-workflow/
 ├── jira_client/
 │   ├── jira_api.py        # JIRA API wrapper
 │   ├── story_creator.py   # Story creation logic
+│   └── __init__.py
+├── confluence_client/
+│   ├── confluence_api.py  # Confluence API wrapper
+│   └── __init__.py
+├── database/
+│   ├── mapping_db.py      # SQLite database for Confluence-JIRA mappings
 │   └── __init__.py
 ├── cli/
 │   ├── main.py           # CLI interface
@@ -87,12 +94,16 @@ Set the following environment variables:
 
 - `JIRA_URL`: Your JIRA instance URL (default: https://test2026wejai.atlassian.net/jira/)
 - `JIRA_EMAIL`: Your JIRA email address
-- `JIRA_API_TOKEN`: Your JIRA API token
+- `JIRA_API_TOKEN`: Your JIRA API token (also used for Confluence authentication)
+- `CONFLUENCE_URL`: Your Confluence instance URL (default: JIRA_URL with /wiki suffix)
+- `CONFLUENCE_SPACE`: Default Confluence space for creating pages (default: JIRA)
 
 To generate a JIRA API token:
 1. Go to https://id.atlassian.com/manage-profile/security/api-tokens
 2. Create a new API token
 3. Copy the token and set it as `JIRA_API_TOKEN`
+
+Note: The same JIRA API token is used for both JIRA and Confluence authentication.
 
 ## Usage
 
@@ -178,6 +189,11 @@ The web UI provides a browser-based interface for editing requirements and creat
 - **Preview parsed requirements**: See how requirements will be parsed with Gherkin criteria
 - **Create stories**: One-click story creation with configurable project, issue type, and priority
 - **Project selection**: Dynamically loads available JIRA projects
+- **Confluence Integration**: 
+  - Fetch requirements from existing Confluence pages
+  - Create new Confluence pages from editor content
+  - Update existing JIRA tickets when requirements change
+  - Automatic linking between Confluence pages and JIRA tickets
 
 #### Using the Web UI
 
@@ -194,9 +210,16 @@ docker-compose up -d jira-mcp-web
 
 5. Configure project, issue type, and priority in the header
 
-6. Click "Create JIRA Stories" to create stories in your JIRA project
+6. **Confluence Modes** (optional):
+   - **None**: Create JIRA stories directly from editor content
+   - **Fetch**: Enter a Confluence page URL to fetch existing requirements
+   - **Create**: Enter a page title to create a new Confluence page from editor content
 
-7. View results in the modal dialog
+7. Click "Create JIRA Stories" to create stories in your JIRA project
+
+8. If using Fetch mode, an "Update JIRA Tickets" button will appear to update existing tickets when requirements change
+
+9. View results in the modal dialog
 
 ## Requirements Document Format
 
@@ -234,12 +257,22 @@ If you encounter connection errors:
 2. Check that your API token is valid
 3. Ensure you have access to the specified project
 
+### Confluence Connection Issues
+
+If you encounter Confluence-specific errors:
+1. Verify your CONFLUENCE_URL is correct (should end with /wiki)
+2. Ensure your JIRA API token has Confluence access permissions
+3. Check that the specified CONFLUENCE_SPACE exists
+4. Verify you have permission to create/edit pages in the Confluence space
+5. If fetching from a page, ensure the page ID is correct and you have read access
+
 ### Authentication Failures
 
 If authentication fails:
 1. Verify your email and API token are correct
 2. Generate a new API token if needed
 3. Check that your JIRA account is active
+4. Ensure the API token has both JIRA and Confluence permissions
 
 ### Docker Issues
 

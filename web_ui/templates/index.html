@@ -38,6 +38,38 @@
             display: flex;
             gap: 1rem;
             align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .confluence-mode {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            background: #34495e;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+        }
+
+        .confluence-mode label {
+            color: white;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .confluence-mode input[type="radio"] {
+            margin-right: 0.25rem;
+        }
+
+        .confluence-input {
+            display: none;
+            margin-top: 0.5rem;
+        }
+
+        .confluence-input.active {
+            display: flex;
+            gap: 0.5rem;
         }
 
         select, input {
@@ -45,6 +77,11 @@
             border: 1px solid #ddd;
             border-radius: 4px;
             font-size: 0.9rem;
+        }
+
+        .confluence-input input {
+            flex: 1;
+            min-width: 300px;
         }
 
         main {
@@ -281,6 +318,29 @@
                 <option value="High">High</option>
                 <option value="Low">Low</option>
             </select>
+            <div class="confluence-mode">
+                <span style="color: white; font-size: 0.85rem;">Confluence:</span>
+                <label>
+                    <input type="radio" name="confluence-mode" value="none" checked onchange="handleConfluenceModeChange()">
+                    None
+                </label>
+                <label>
+                    <input type="radio" name="confluence-mode" value="fetch" onchange="handleConfluenceModeChange()">
+                    Fetch
+                </label>
+                <label>
+                    <input type="radio" name="confluence-mode" value="create" onchange="handleConfluenceModeChange()">
+                    Create
+                </label>
+            </div>
+        </div>
+        <div class="header-controls confluence-input" id="confluence-fetch-input">
+            <input type="text" id="confluence-url" placeholder="Confluence page URL (e.g., https://domain.atlassian.net/wiki/spaces/JIRA/pages/12345/Title)">
+            <button class="btn-primary" onclick="fetchFromConfluence()">Fetch</button>
+        </div>
+        <div class="header-controls confluence-input" id="confluence-create-input">
+            <input type="text" id="confluence-page-title" placeholder="Confluence page title">
+            <button class="btn-primary" onclick="createInConfluence()">Create Page</button>
         </div>
     </header>
 
@@ -302,6 +362,7 @@
                 <h2>Preview</h2>
                 <div class="panel-buttons">
                     <button class="btn-success" onclick="createStories()">Create JIRA Stories</button>
+                    <button class="btn-warning" id="update-btn" style="display: none;" onclick="updateStories()">Update JIRA Tickets</button>
                 </div>
             </div>
             <div id="preview"></div>
@@ -324,12 +385,143 @@
 
     <script>
         let currentContent = '';
+        let currentConfluencePageId = null;
+        let currentConfluenceUrl = null;
 
         // Load file on page load
         window.onload = function() {
             loadFile();
             loadProjects();
         };
+
+        function handleConfluenceModeChange() {
+            const mode = document.querySelector('input[name="confluence-mode"]:checked').value;
+            const fetchInput = document.getElementById('confluence-fetch-input');
+            const createInput = document.getElementById('confluence-create-input');
+            const updateBtn = document.getElementById('update-btn');
+
+            fetchInput.classList.remove('active');
+            createInput.classList.remove('active');
+            updateBtn.style.display = 'none';
+
+            if (mode === 'fetch') {
+                fetchInput.classList.add('active');
+                updateBtn.style.display = 'inline-block';
+            } else if (mode === 'create') {
+                createInput.classList.add('active');
+            }
+        }
+
+        function fetchFromConfluence() {
+            const url = document.getElementById('confluence-url').value;
+            if (!url) {
+                showStatus('Please enter a Confluence URL', false);
+                return;
+            }
+
+            showLoading(true);
+            showStatus('Fetching from Confluence...');
+
+            fetch('/api/confluence/fetch', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ url: url })
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    document.getElementById('editor').value = data.content;
+                    currentContent = data.content;
+                    currentConfluencePageId = data.page_id;
+                    currentConfluenceUrl = url;
+                    updatePreview();
+                    showStatus('Fetched from Confluence successfully', true);
+                } else {
+                    showStatus('Error fetching from Confluence: ' + data.error, false);
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showStatus('Error fetching from Confluence: ' + error, false);
+            });
+        }
+
+        function createInConfluence() {
+            const title = document.getElementById('confluence-page-title').value;
+            const content = document.getElementById('editor').value;
+            
+            if (!title) {
+                showStatus('Please enter a page title', false);
+                return;
+            }
+
+            showLoading(true);
+            showStatus('Creating Confluence page...');
+
+            fetch('/api/confluence/create', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ title: title, content: content })
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    currentConfluencePageId = data.page_id;
+                    currentConfluenceUrl = data.page_url;
+                    document.getElementById('confluence-url').value = data.page_url;
+                    showStatus('Confluence page created successfully', true);
+                } else {
+                    showStatus('Error creating Confluence page: ' + data.error, false);
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showStatus('Error creating Confluence page: ' + error, false);
+            });
+        }
+
+        function updateStories() {
+            const content = document.getElementById('editor').value;
+            
+            if (!currentConfluencePageId) {
+                showStatus('No Confluence page linked', false);
+                return;
+            }
+
+            showLoading(true);
+            showStatus('Updating JIRA tickets...');
+
+            fetch('/api/update-stories', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ 
+                    content: content,
+                    page_id: currentConfluencePageId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    showResults(data.results, data.summary);
+                    showStatus(`Updated ${data.summary.updated} tickets`, true);
+                } else {
+                    showStatus('Error updating tickets: ' + data.error, false);
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showStatus('Error updating tickets: ' + error, false);
+            });
+        }
 
         function loadFile() {
             showStatus('Loading file...');
@@ -421,7 +613,9 @@
                     content: content,
                     project: project,
                     issue_type: issueType,
-                    priority: priority
+                    priority: priority,
+                    confluence_page_id: currentConfluencePageId,
+                    confluence_url: currentConfluenceUrl
                 })
             })
             .then(response => response.json())

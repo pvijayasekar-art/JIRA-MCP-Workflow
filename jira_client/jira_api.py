@@ -168,3 +168,55 @@ class JIRAClient:
         except JIRAError as e:
             print(f"Error listing projects: {e}")
             return []
+    
+    def update_issue_description(
+        self,
+        issue_key: str,
+        new_description: str,
+        strikethrough_previous: bool = True
+    ) -> bool:
+        """
+        Update issue description with optional strikethrough of previous content
+        
+        Args:
+            issue_key: Issue key
+            new_description: New description content
+            strikethrough_previous: If True, wrap old description in strikethrough
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            issue = self.client.issue(issue_key)
+            current_description = issue.fields.description or ""
+            
+            if strikethrough_previous and current_description:
+                # Wrap old description in strikethrough
+                updated_description = f"~~{current_description}~~\n\n{new_description}"
+            else:
+                updated_description = new_description
+            
+            issue.update(description=updated_description)
+            return True
+        except JIRAError as e:
+            print(f"Error updating issue description: {e}")
+            return False
+    
+    def add_confluence_link_comment(self, issue_key: str, confluence_url: str) -> bool:
+        """
+        Add a comment with Confluence page link to an issue
+        
+        Args:
+            issue_key: Issue key
+            confluence_url: Confluence page URL
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            comment = f"Linked Confluence page: {confluence_url}"
+            self.client.add_comment(issue_key, comment)
+            return True
+        except JIRAError as e:
+            print(f"Error adding Confluence link comment: {e}")
+            return False
