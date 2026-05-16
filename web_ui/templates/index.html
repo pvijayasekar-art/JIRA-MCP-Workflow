@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JIRA Requirements Editor</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        select, input {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            padding: 1rem;
+            gap: 1rem;
+            overflow: hidden;
+        }
+
+        .editor-container, .preview-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background: #ecf0f1;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-header h2 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .panel-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        button {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2980b9;
+        }
+
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #219a52;
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #7f8c8d;
+        }
+
+        .btn-warning {
+            background: #f39c12;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #e67e22;
+        }
+
+        #editor {
+            flex: 1;
+            padding: 1rem;
+            border: none;
+            resize: none;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            outline: none;
+        }
+
+        #preview {
+            flex: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+
+        #preview h1, #preview h2, #preview h3 {
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+            color: #2c3e50;
+        }
+
+        #preview h1 { font-size: 1.8rem; }
+        #preview h2 { font-size: 1.4rem; }
+        #preview h3 { font-size: 1.2rem; }
+
+        #preview ul, #preview ol {
+            margin-left: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        #preview code {
+            background: #f4f4f4;
+            padding: 0.2rem 0.4rem;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+
+        #preview pre {
+            background: #f4f4f4;
+            padding: 1rem;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin-bottom: 0.5rem;
+        }
+
+        #preview pre code {
+            background: none;
+            padding: 0;
+        }
+
+        .status-bar {
+            background: #34495e;
+            color: white;
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .status-message {
+            color: #2ecc71;
+        }
+
+        .status-error {
+            color: #e74c3c;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 1rem;
+            color: #2c3e50;
+        }
+
+        .result-item {
+            padding: 0.5rem;
+            margin: 0.5rem 0;
+            border-radius: 4px;
+        }
+
+        .result-success {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .result-failed {
+            background: #fadbd8;
+            color: #e74c3c;
+        }
+
+        .modal-close {
+            margin-top: 1rem;
+            width: 100%;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .loading.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>JIRA Requirements Editor</h1>
+        <div class="header-controls">
+            <select id="project-select">
+                <option value="KAN">KAN (test)</option>
+            </select>
+            <select id="issue-type">
+                <option value="Story">Story</option>
+                <option value="Task">Task</option>
+                <option value="Bug">Bug</option>
+            </select>
+            <select id="priority">
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Low">Low</option>
+            </select>
+        </div>
+    </header>
+
+    <main>
+        <div class="editor-container">
+            <div class="panel-header">
+                <h2>Editor</h2>
+                <div class="panel-buttons">
+                    <button class="btn-secondary" onclick="loadFile()">Load</button>
+                    <button class="btn-primary" onclick="saveFile()">Save</button>
+                    <button class="btn-warning" onclick="previewContent()">Preview</button>
+                </div>
+            </div>
+            <textarea id="editor" placeholder="Write your requirements in Markdown format..."></textarea>
+        </div>
+
+        <div class="preview-container">
+            <div class="panel-header">
+                <h2>Preview</h2>
+                <div class="panel-buttons">
+                    <button class="btn-success" onclick="createStories()">Create JIRA Stories</button>
+                </div>
+            </div>
+            <div id="preview"></div>
+            <div class="loading" id="loading">Processing...</div>
+        </div>
+    </main>
+
+    <div class="status-bar">
+        <span id="status">Ready</span>
+        <span id="requirement-count">0 requirements</span>
+    </div>
+
+    <div class="modal" id="result-modal">
+        <div class="modal-content">
+            <h2>Story Creation Results</h2>
+            <div id="result-content"></div>
+            <button class="btn-secondary modal-close" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+
+    <script>
+        let currentContent = '';
+
+        // Load file on page load
+        window.onload = function() {
+            loadFile();
+            loadProjects();
+        };
+
+        function loadFile() {
+            showStatus('Loading file...');
+            fetch('/api/load')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('editor').value = data.content;
+                        currentContent = data.content;
+                        updatePreview();
+                        showStatus('File loaded successfully', true);
+                    } else {
+                        showStatus('Error loading file: ' + data.error, false);
+                    }
+                })
+                .catch(error => {
+                    showStatus('Error loading file: ' + error, false);
+                });
+        }
+
+        function saveFile() {
+            const content = document.getElementById('editor').value;
+            showStatus('Saving file...');
+            
+            fetch('/api/save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ content: content })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentContent = content;
+                    showStatus('File saved successfully', true);
+                } else {
+                    showStatus('Error saving file: ' + data.error, false);
+                }
+            })
+            .catch(error => {
+                showStatus('Error saving file: ' + error, false);
+            });
+        }
+
+        function previewContent() {
+            const content = document.getElementById('editor').value;
+            showLoading(true);
+            
+            fetch('/api/preview', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ content: content })
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    displayRequirements(data.requirements);
+                    document.getElementById('requirement-count').textContent = data.count + ' requirements';
+                    showStatus('Preview updated', true);
+                } else {
+                    showStatus('Error previewing: ' + data.error, false);
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showStatus('Error previewing: ' + error, false);
+            });
+        }
+
+        function createStories() {
+            const content = document.getElementById('editor').value;
+            const project = document.getElementById('project-select').value;
+            const issueType = document.getElementById('issue-type').value;
+            const priority = document.getElementById('priority').value;
+            
+            showLoading(true);
+            showStatus('Creating JIRA stories...');
+            
+            fetch('/api/create-stories', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ 
+                    content: content,
+                    project: project,
+                    issue_type: issueType,
+                    priority: priority
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.success) {
+                    showResults(data.results, data.summary);
+                    showStatus(`Created ${data.summary.created} stories`, true);
+                } else {
+                    showStatus('Error creating stories: ' + data.error, false);
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showStatus('Error creating stories: ' + error, false);
+            });
+        }
+
+        function loadProjects() {
+            fetch('/api/projects')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const select = document.getElementById('project-select');
+                        select.innerHTML = '';
+                        data.projects.forEach(project => {
+                            const option = document.createElement('option');
+                            option.value = project.key;
+                            option.textContent = `${project.key} (${project.name})`;
+                            select.appendChild(option);
+                        });
+                    }
+                })
+                .catch(error => console.error('Error loading projects:', error));
+        }
+
+        function updatePreview() {
+            const content = document.getElementById('editor').value;
+            document.getElementById('preview').innerHTML = marked.parse(content);
+        }
+
+        function displayRequirements(requirements) {
+            let html = '';
+            requirements.forEach((req, index) => {
+                html += `<div style="margin-bottom: 1.5rem; padding: 1rem; background: #f8f9fa; border-radius: 4px;">`;
+                html += `<h3>${index + 1}. ${req.title}</h3>`;
+                if (req.description) {
+                    html += `<p><strong>Description:</strong> ${req.description}</p>`;
+                }
+                if (req.acceptance_criteria && req.acceptance_criteria.length > 0) {
+                    html += `<p><strong>Acceptance Criteria:</strong></p><ul>`;
+                    req.acceptance_criteria.forEach(criteria => {
+                        html += `<li>${criteria}</li>`;
+                    });
+                    html += `</ul>`;
+                }
+                html += `</div>`;
+            });
+            document.getElementById('preview').innerHTML = html;
+        }
+
+        function showResults(results, summary) {
+            let html = `<p><strong>Total:</strong> ${summary.total} | <strong>Created:</strong> ${summary.created} | <strong>Failed:</strong> ${summary.failed}</p>`;
+            
+            results.forEach(result => {
+                const className = result.success ? 'result-success' : 'result-failed';
+                const status = result.success ? '✓' : '✗';
+                html += `<div class="result-item ${className}">${status} ${result.requirement} -> ${result.issue_key || 'Failed'}</div>`;
+            });
+            
+            document.getElementById('result-content').innerHTML = html;
+            document.getElementById('result-modal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('result-modal').classList.remove('active');
+        }
+
+        function showStatus(message, success = true) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = success ? 'status-message' : 'status-error';
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('active', show);
+        }
+
+        // Auto-update preview on editor change
+        document.getElementById('editor').addEventListener('input', function() {
+            updatePreview();
+        });
+    </script>
+</body>
+</html>

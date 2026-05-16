@@ -1,0 +1,38 @@
+services:
+  jira-mcp-cli:
+    build: .
+    container_name: jira-mcp-workflow
+    environment:
+      - JIRA_URL=${JIRA_URL:-https://test2026wejai.atlassian.net}
+      - JIRA_EMAIL=${JIRA_EMAIL:-paulthomas77me@gmail.com}
+      - JIRA_API_TOKEN=${JIRA_API_TOKEN}
+    volumes:
+      - ./requirements:/app/requirements
+      - ./sample-requirements.md:/app/sample-requirements.md
+    entrypoint: ["python", "cli/main.py"]
+    command: ["sample-requirements.md", "--project", "KAN"]
+
+  jira-mcp-server:
+    build: .
+    container_name: jira-mcp-server
+    environment:
+      - JIRA_URL=${JIRA_URL:-https://test2026wejai.atlassian.net}
+      - JIRA_EMAIL=${JIRA_EMAIL:-paulthomas77me@gmail.com}
+      - JIRA_API_TOKEN=${JIRA_API_TOKEN}
+    command: ["python", "mcp-server/server.py"]
+    stdin_open: true
+    tty: true
+
+  jira-mcp-web:
+    build: .
+    container_name: jira-mcp-web
+    environment:
+      - JIRA_URL=${JIRA_URL:-https://test2026wejai.atlassian.net}
+      - JIRA_EMAIL=${JIRA_EMAIL:-paulthomas77me@gmail.com}
+      - JIRA_API_TOKEN=${JIRA_API_TOKEN}
+      - JIRA_PROJECT=${JIRA_PROJECT:-KAN}
+    volumes:
+      - ./sample-requirements.md:/app/sample-requirements.md
+    ports:
+      - "5001:5000"
+    command: ["python", "web_ui/app.py"]
